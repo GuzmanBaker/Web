@@ -1,702 +1,201 @@
 <html>
 
-<!-- =========================================================================
-     Guzman & Baker AI Practice Assistant Widget (Brave Answer Engine)
-     Drop-in component aligned with guzmanbaker.com design tokens & WCAG 2.1 AA
-     ========================================================================= -->
-<style>
-  .gb-chat-root {
-    --gb-chat-width: 392px;
-    --gb-chat-z: 95;
-    position: fixed;
-    right: clamp(14px, 2.5vw, 24px);
-    bottom: clamp(14px, 2.5vw, 24px);
-    z-index: var(--gb-chat-z);
-    font-family: var(--font, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif);
-    color: var(--text-main, #202021);
-  }
 
-  /* Floating Launcher Button */
-  .gb-chat-launcher {
-    width: 56px;
-    height: 56px;
-    border-radius: 999px;
-    border: 1px solid rgba(255, 255, 255, 0.16);
-    background: var(--primary, #284b63);
-    color: #ffffff;
-    box-shadow: var(--shadow-lg, 0 20px 40px -12px rgba(40, 75, 99, 0.28));
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    cursor: pointer;
-    transition: transform 0.18s ease, background-color 0.18s ease;
-  }
-  .gb-chat-launcher:hover {
-    background: var(--primary-hover, #1f3a4d);
-    transform: translateY(-2px);
-  }
-  .gb-chat-launcher:focus-visible {
-    outline: 2px solid var(--primary, #284b63);
-    outline-offset: 3px;
-  }
-  .gb-chat-launcher svg {
-    width: 24px;
-    height: 24px;
-  }
-  .gb-chat-launcher .gb-icon-close { display: none; }
-  .gb-chat-root.open .gb-chat-launcher .gb-icon-open { display: none; }
-  .gb-chat-root.open .gb-chat-launcher .gb-icon-close { display: block; }
-
-  /* Floating Modal Card */
-  .gb-chat-panel {
-    position: absolute;
-    right: 0;
-    bottom: 70px;
-    width: min(var(--gb-chat-width), calc(100vw - 24px));
-    background: var(--surface, #ffffff);
-    border: 1px solid var(--border, #ececf0);
-    border-radius: 18px;
-    box-shadow: var(--shadow-lg, 0 20px 40px -12px rgba(40, 75, 99, 0.22));
-    overflow: hidden;
-    display: none;
-    flex-direction: column;
-    max-height: min(640px, calc(100vh - 110px));
-    transform-origin: bottom right;
-  }
-  .gb-chat-root.open .gb-chat-panel {
-    display: flex;
-    animation: gbChatPop 0.18s ease-out;
-  }
-  @keyframes gbChatPop {
-    from { opacity: 0; transform: translateY(10px) scale(0.98); }
-    to { opacity: 1; transform: translateY(0) scale(1); }
-  }
-
-  /* Views */
-  .gb-chat-view {
-    display: none;
-    flex-direction: column;
-    min-height: 0;
-    flex: 1;
-  }
-  .gb-chat-view.active {
-    display: flex;
-  }
-
-  /* View 1: Chat Header */
-  .gb-chat-header {
-    background: var(--surface, #ffffff);
-    border-bottom: 1px solid var(--border, #ececf0);
-    padding: 15px 16px;
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 10px;
-  }
-  .gb-chat-title {
-    font-size: 0.96rem;
-    font-weight: 800;
-    color: var(--primary, #284b63);
-    line-height: 1.25;
-  }
-  .gb-chat-subtitle {
-    font-size: 0.78rem;
-    color: var(--text-muted, #57585a);
-    margin-top: 2px;
-  }
-  .gb-chat-header-actions {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    flex-shrink: 0;
-  }
-  .gb-switch-link {
-    background: var(--primary-subtle, #f0f4f7);
-    color: var(--primary, #284b63);
-    border: 1px solid var(--primary-border, #b5c7d3);
-    border-radius: 999px;
-    padding: 5px 11px;
-    font-family: inherit;
-    font-size: 0.76rem;
-    font-weight: 700;
-    cursor: pointer;
-    white-space: nowrap;
-  }
-  .gb-switch-link:hover {
-    background: var(--primary, #284b63);
-    color: #ffffff;
-    border-color: var(--primary, #284b63);
-  }
-  .gb-icon-btn {
-    width: 30px;
-    height: 30px;
-    border-radius: 999px;
-    border: 1px solid transparent;
-    background: transparent;
-    color: var(--text-muted, #57585a);
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 1.15rem;
-    cursor: pointer;
-  }
-  .gb-icon-btn:hover {
-    background: var(--surface-subtle, #f4f4f5);
-    color: var(--text-main, #202021);
-  }
-
-  /* View 1: Chat Messages Canvas */
-  .gb-chat-body {
-    background: var(--bg, #fafaf9);
-    padding: 18px 16px;
-    overflow-y: auto;
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-  }
-  .gb-welcome-copy {
-    font-size: 0.92rem;
-    line-height: 1.55;
-    color: var(--text-main, #202021);
-  }
-  .gb-starters {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    margin-top: 4px;
-  }
-  .gb-starter-btn {
-    width: 100%;
-    text-align: left;
-    background: var(--surface, #ffffff);
-    color: var(--text-main, #202021);
-    border: 1px solid var(--border, #ececf0);
-    border-radius: 999px;
-    padding: 10px 15px;
-    font-family: inherit;
-    font-size: 0.83rem;
-    font-weight: 600;
-    cursor: pointer;
-    box-shadow: var(--shadow-sm, 0 1px 3px rgba(40, 75, 99, 0.06));
-    transition: border-color 0.15s ease, background-color 0.15s ease;
-  }
-  .gb-starter-btn:hover {
-    border-color: var(--primary-border, #b5c7d3);
-    background: var(--primary-subtle, #f0f4f7);
-    color: var(--primary, #284b63);
-  }
-
-  /* Message Bubbles */
-  .gb-msg {
-    max-width: 90%;
-    padding: 11px 14px;
-    border-radius: 14px;
-    font-size: 0.88rem;
-    line-height: 1.52;
-    white-space: pre-wrap;
-    word-wrap: break-word;
-  }
-  .gb-msg-user {
-    align-self: flex-end;
-    background: var(--primary, #284b63);
-    color: #ffffff;
-    border-bottom-right-radius: 4px;
-  }
-  .gb-msg-assistant {
-    align-self: flex-start;
-    background: var(--surface, #ffffff);
-    color: var(--text-main, #202021);
-    border: 1px solid var(--border, #ececf0);
-    border-bottom-left-radius: 4px;
-    box-shadow: var(--shadow-sm, 0 1px 3px rgba(40, 75, 99, 0.06));
-  }
-  .gb-msg-crisis {
-    align-self: stretch;
-    max-width: 100%;
-    background: var(--error-bg, #fef2f2);
-    border: 1px solid var(--error-border, #fecaca);
-    color: var(--error-text, #991b1b);
-    border-radius: var(--radius-md, 10px);
-    padding: 12px 14px;
-    font-size: 0.84rem;
-    line-height: 1.5;
-  }
-  .gb-msg-crisis a {
-    color: var(--error-text, #991b1b);
-    font-weight: 800;
-    text-decoration: underline;
-  }
-
-  /* Composer Footer */
-  .gb-chat-footer {
-    background: var(--surface, #ffffff);
-    border-top: 1px solid var(--border, #ececf0);
-    padding: 12px 14px 11px;
-  }
-  .gb-chat-form {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-  }
-  .gb-chat-input {
-    flex: 1;
-    min-width: 0;
-    height: 40px;
-    border-radius: 999px;
-    border: 1px solid var(--primary-border, #b5c7d3);
-    background: var(--surface, #ffffff);
-    padding: 0 15px;
-    font-family: inherit;
-    font-size: 0.86rem;
-    color: var(--text-main, #202021);
-  }
-  .gb-chat-input:focus {
-    outline: none;
-    border-color: var(--primary, #284b63);
-    box-shadow: 0 0 0 3px rgba(40, 75, 99, 0.12);
-  }
-  .gb-chat-send {
-    width: 40px;
-    height: 40px;
-    border-radius: 999px;
-    border: none;
-    background: var(--secondary, #3C6E71);
-    color: #ffffff;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    cursor: pointer;
-    flex-shrink: 0;
-  }
-  .gb-chat-send:hover:not(:disabled) {
-    background: var(--secondary-hover, #2f5658);
-  }
-  .gb-chat-send:disabled {
-    opacity: 0.45;
-    cursor: not-allowed;
-  }
-  .gb-chat-disclaimer {
-    margin-top: 8px;
-    font-size: 0.71rem;
-    line-height: 1.4;
-    color: var(--text-muted, #57585a);
-  }
-  .gb-chat-disclaimer a {
-    color: var(--primary, #284b63);
-    font-weight: 700;
-    text-decoration: underline;
-  }
-
-  /* View 2: Talk to Our Team (Human Escalation Card) */
-  .gb-team-card {
-    background: var(--surface, #ffffff);
-    padding: 20px;
-    display: flex;
-    flex-direction: column;
-    gap: 16px;
-  }
-  .gb-team-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-  }
-  .gb-team-identity {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-  }
-  .gb-team-avatar {
-    width: 44px;
-    height: 44px;
-    border-radius: 50%;
-    background: linear-gradient(135deg, var(--primary, #284b63) 0%, var(--secondary, #3C6E71) 100%);
-    padding: 6px;
-    object-fit: contain;
-    flex-shrink: 0;
-  }
-  .gb-team-name {
-    font-size: 0.96rem;
-    font-weight: 800;
-    color: var(--text-main, #202021);
-    line-height: 1.2;
-  }
-  .gb-team-role {
-    font-size: 0.78rem;
-    color: var(--text-muted, #57585a);
-    margin-top: 2px;
-  }
-  .gb-team-heading {
-    font-size: 1.05rem;
-    font-weight: 800;
-    color: var(--primary, #284b63);
-  }
-  .gb-team-desc {
-    font-size: 0.88rem;
-    line-height: 1.55;
-    color: var(--text-muted, #57585a);
-    margin-top: -6px;
-  }
-  .gb-team-primary-cta {
-    width: 100%;
-    background: var(--primary, #284b63);
-    color: #ffffff;
-    border: none;
-    border-radius: 999px;
-    padding: 13px 18px;
-    font-size: 0.9rem;
-    font-weight: 700;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 9px;
-    text-decoration: none;
-    box-shadow: var(--shadow-sm, 0 1px 3px rgba(40, 75, 99, 0.1));
-  }
-  .gb-team-primary-cta:hover {
-    background: var(--primary-hover, #1f3a4d);
-  }
-  .gb-team-secondary-btn {
-    width: 100%;
-    background: var(--primary-subtle, #f0f4f7);
-    color: var(--primary, #284b63);
-    border: 1px solid var(--primary-border, #b5c7d3);
-    border-radius: 999px;
-    padding: 10px 16px;
-    font-family: inherit;
-    font-size: 0.84rem;
-    font-weight: 700;
-    cursor: pointer;
-    text-align: center;
-  }
-  .gb-team-secondary-btn:hover {
-    background: var(--surface, #ffffff);
-    border-color: var(--primary, #284b63);
-  }
-  .gb-team-footer-row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px;
-    padding-top: 8px;
-    border-top: 1px solid var(--border, #ececf0);
-    font-size: 0.82rem;
-    font-weight: 700;
-  }
-  .gb-team-phone {
-    color: var(--text-main, #202021);
-    text-decoration: none;
-  }
-  .gb-team-phone:hover {
-    color: var(--primary, #284b63);
-    text-decoration: underline;
-  }
-  .gb-team-back-link {
-    background: none;
-    border: none;
-    padding: 0;
-    font-family: inherit;
-    font-size: 0.82rem;
-    font-weight: 700;
-    color: var(--secondary, #3C6E71);
-    cursor: pointer;
-  }
-  .gb-team-back-link:hover {
-    color: var(--primary, #284b63);
-    text-decoration: underline;
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .gb-chat-panel, .gb-chat-launcher { animation: none !important; transition: none !important; }
-  }
-</style>
-
-<div class="gb-chat-root" id="gbAiChatWidget">
-  <!-- Floating Dialog Panel -->
-  <section class="gb-chat-panel" id="gbChatPanel" role="dialog" aria-label="Guzman and Baker Practice Assistant" aria-hidden="true">
-
-    <!-- VIEW 1: AI ASSISTANT -->
-    <div class="gb-chat-view active" id="gbChatView-ai">
-      <div class="gb-chat-header">
-        <div>
-          <div class="gb-chat-title">Guzman &amp; Baker Assistant</div>
-          <div class="gb-chat-subtitle">Ask about insurance, fees, states, or sessions.</div>
-        </div>
-        <div class="gb-chat-header-actions">
-          <button type="button" class="gb-switch-link" id="gbBtnShowTeam">Talk to our team</button>
-          <button type="button" class="gb-icon-btn" data-gb-chat-close aria-label="Close assistant"><span aria-hidden="true">×</span></button>
-        </div>
-      </div>
-
-      <div class="gb-chat-body" id="gbChatMessages" aria-live="polite">
-        <div class="gb-welcome-copy">
-          Hi, I am the Guzman &amp; Baker website assistant. I can answer general questions about our 100% online therapy in KS, MO, CO, and AZ, insurance coverage, sliding scale fees, and ADHD evaluations. How can I help?
-        </div>
-
-        <div class="gb-starters" id="gbChatStarters">
-          <button type="button" class="gb-starter-btn" data-prompt="Do you accept my insurance or offer a sliding scale?">Do you accept my insurance or offer a sliding scale?</button>
-          <button type="button" class="gb-starter-btn" data-prompt="How does online therapy work in KS, MO, CO, or AZ?">How does online therapy work in KS, MO, CO, or AZ?</button>
-          <button type="button" class="gb-starter-btn" data-prompt="How do online ADHD evaluations work and what do they cost?">How do online ADHD evaluations work?</button>
-          <button type="button" class="gb-starter-btn" data-prompt="How do I match with a therapist for myself or my child?">How do I match with a therapist for myself or my child?</button>
-        </div>
-      </div>
-
-      <div class="gb-chat-footer">
-        <form class="gb-chat-form" id="gbChatForm" autocomplete="off">
-          <label for="gbChatInput" class="sr-only">Ask a question</label>
-          <input type="text" id="gbChatInput" class="gb-chat-input" placeholder="Ask anything about our practice..." maxlength="600" required>
-          <button type="submit" class="gb-chat-send" id="gbChatSend" aria-label="Send message">
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <line x1="22" y1="2" x2="11" y2="13"></line>
-              <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
-            </svg>
-          </button>
-        </form>
-        <div class="gb-chat-disclaimer">
-          AI-generated answers for general practice info only. Do not share personal health information (PHI). Not 24/7 emergency care: call or text <a href="tel:988">988</a> (En español: <a href="tel:988">988</a>, presiona 2) or 911.
-        </div>
-      </div>
-    </div>
-
-    <!-- VIEW 2: TALK TO OUR TEAM -->
-    <div class="gb-chat-view" id="gbChatView-team">
-      <div class="gb-team-card">
-        <div class="gb-team-header">
-          <div class="gb-team-identity">
-            <img src="https://cdn.directify.app/directories/footer-logos/01KY6KMG892CJ8ZZQ1ZQRF16NM.png" alt="Guzman &amp; Baker logo" class="gb-team-avatar">
-            <div>
-              <div class="gb-team-name">Guzman &amp; Baker Care Team</div>
-              <div class="gb-team-role">100% Online Therapy • KS, MO, CO &amp; AZ</div>
-            </div>
-          </div>
-          <button type="button" class="gb-icon-btn" data-gb-chat-close aria-label="Close contact card"><span aria-hidden="true">×</span></button>
-        </div>
-
-        <div class="gb-team-heading">Get matched with a licensed therapist</div>
-        <p class="gb-team-desc">
-          Take our 60-second match quiz to see available clinicians in your state, or send our care team a HIPAA-encrypted message for scheduling, insurance, or billing support.
-        </p>
-
-        <a href="https://guzmanbaker.com/#quizSection" class="gb-team-primary-cta">
-          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
-            <line x1="16" y1="2" x2="16" y2="6"></line>
-            <line x1="8" y1="2" x2="8" y2="6"></line>
-            <line x1="3" y1="10" x2="21" y2="10"></line>
-          </svg>
-          <span>Take the 60-Second Match Quiz</span>
-        </a>
-
-        <button type="button" class="gb-team-secondary-btn" id="gbBtnPauboxMsg">
-          Send a HIPAA-Encrypted Message
-        </button>
-
-        <div class="gb-team-footer-row">
-          <a href="tel:9134305909" class="gb-team-phone">Call (913) 430-5909</a>
-          <button type="button" class="gb-team-back-link" id="gbBtnShowAi">Ask a question <span aria-hidden="true">→</span></button>
-        </div>
-      </div>
-    </div>
-
-  </section>
-
-  <!-- Floating Circular Toggle Button -->
-  <button type="button" class="gb-chat-launcher" id="gbChatLauncher" aria-label="Open Guzman and Baker assistant" aria-expanded="false" aria-controls="gbChatPanel">
-    <svg class="gb-icon-open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-      <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
-    </svg>
-    <svg class="gb-icon-close" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-      <line x1="18" y1="6" x2="6" y2="18"></line>
-      <line x1="6" y1="6" x2="18" y2="18"></line>
-    </svg>
-  </button>
-</div>
-
-<script>
-(function () {
+     <script>
+          /* ============================================================================
+ * Guzman & Baker Care Team Pop-Up Modal (Site-Wide Injection Module)
+ * Mirrors /aw.js launcher & modal styling; auto-opens after 5 seconds
+ * ============================================================================ */
+(function initGbCareModal() {
   'use strict';
 
-  // Replace with your deployed Cloudflare Worker URL
-  var WORKER_ENDPOINT = 'https://brave-chat-proxy.travis-ecc.workers.dev/';
-  var PAUBOX_SECURE_MSG_URL = 'https://next.paubox.com/forms/Guzman%26BakerBehavioralHealthServices/form/a37939f4-d305-4882-8a22-3ea17c296b6c';
+  var CONFIG = {
+    delayMs: 5000,
+    sessionKey: 'gb_care_modal_dismissed',
+    logoUrl: 'https://cdn.directify.app/directories/footer-logos/01KY6KMG892CJ8ZZQ1ZQRF16NM.png',
+    quizUrl: 'https://guzmanbaker.com/#quizSection',
+    faqUrl: 'https://docs.guzmanbaker.com/getting-started/faq',
+    contactUrl: 'https://guzmanbaker.com/contact/',
+    textHref: 'sms:9134445542',
+    textDisplay: '(913) 444-5542',
+    // Optional: add path prefixes where the pop-up should not appear
+    excludedPaths: []
+  };
 
-  var root = document.getElementById('gbAiChatWidget');
-  var panel = document.getElementById('gbChatPanel');
-  var launcher = document.getElementById('gbChatLauncher');
-  var viewAi = document.getElementById('gbChatView-ai');
-  var viewTeam = document.getElementById('gbChatView-team');
-  var messagesEl = document.getElementById('gbChatMessages');
-  var startersEl = document.getElementById('gbChatStarters');
-  var form = document.getElementById('gbChatForm');
-  var input = document.getElementById('gbChatInput');
-  var sendBtn = document.getElementById('gbChatSend');
-
-  var history = [];
-  var isStreaming = false;
-
-  // Immediate client-side crisis keyword check
-  var CRISIS_PATTERN = /\b(suicide|suicidal|kill myself|end my life|self[\s-]?harm|hurt myself|want to die|overdose)\b/i;
-
-  function setOpen(shouldOpen) {
-    root.classList.toggle('open', shouldOpen);
-    panel.setAttribute('aria-hidden', shouldOpen ? 'false' : 'true');
-    launcher.setAttribute('aria-expanded', shouldOpen ? 'true' : 'false');
-    launcher.setAttribute('aria-label', shouldOpen ? 'Close Guzman and Baker assistant' : 'Open Guzman and Baker assistant');
-    if (shouldOpen && viewAi.classList.contains('active')) {
-      setTimeout(function () { input.focus(); }, 50);
-    }
-  }
-
-  function switchView(target) {
-    var showTeam = target === 'team';
-    viewAi.classList.toggle('active', !showTeam);
-    viewTeam.classList.toggle('active', showTeam);
-    if (!showTeam) input.focus();
-  }
-
-  function appendMessage(role, text) {
-    var div = document.createElement('div');
-    div.className = 'gb-msg ' + (role === 'user' ? 'gb-msg-user' : 'gb-msg-assistant');
-    div.textContent = text;
-    messagesEl.appendChild(div);
-    messagesEl.scrollTop = messagesEl.scrollHeight;
-    return div;
-  }
-
-  function appendCrisisCard() {
-    var box = document.createElement('div');
-    box.className = 'gb-msg-crisis';
-    box.setAttribute('role', 'alert');
-
-    var strong = document.createElement('strong');
-    strong.textContent = 'Immediate Crisis Support Available 24/7: ';
-    box.appendChild(strong);
-
-    box.appendChild(document.createTextNode('Guzman & Baker is an outpatient telehealth practice and does not provide 24/7 emergency care. Please call or text '));
-    var a988 = document.createElement('a');
-    a988.href = 'tel:988';
-    a988.textContent = '988';
-    box.appendChild(a988);
-    box.appendChild(document.createTextNode(' (free, confidential, 24/7) or call 911. En español: Llama o envía texto al 988 (presiona 2).'));
-
-    messagesEl.appendChild(box);
-    messagesEl.scrollTop = messagesEl.scrollHeight;
-  }
-
-  async function sendMessage(text) {
-    var clean = text.trim();
-    if (!clean || isStreaming) return;
-
-    if (startersEl) startersEl.style.display = 'none';
-    appendMessage('user', clean);
-    input.value = '';
-
-    if (CRISIS_PATTERN.test(clean)) {
-      appendCrisisCard();
-      return;
-    }
-
-    history.push({ role: 'user', content: clean });
-    isStreaming = true;
-    sendBtn.disabled = true;
-
-    var assistantBubble = appendMessage('assistant', 'Thinking...');
-    var fullReply = '';
-
-    try {
-      var res = await fetch(WORKER_ENDPOINT, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ messages: history })
-      });
-
-      if (!res.ok || !res.body) {
-        throw new Error('Proxy returned status ' + res.status);
-      }
-
-      var reader = res.body.getReader();
-      var decoder = new TextDecoder('utf-8');
-      var buffer = '';
-
-      while (true) {
-        var step = await reader.read();
-        if (step.done) break;
-        buffer += decoder.decode(step.value, { stream: true });
-
-        var lines = buffer.split('\n');
-        buffer = lines.pop() || '';
-
-        for (var i = 0; i < lines.length; i++) {
-          var line = lines[i].trim();
-          if (!line.startsWith('data:')) continue;
-          var payload = line.slice(5).trim();
-          if (!payload || payload === '[DONE]') continue;
-
-          try {
-            var json = JSON.parse(payload);
-            var delta = json.choices && json.choices[0] && json.choices[0].delta && json.choices[0].delta.content;
-            if (delta) {
-              fullReply += delta;
-              assistantBubble.textContent = fullReply;
-              messagesEl.scrollTop = messagesEl.scrollHeight;
-            }
-          } catch (_) {
-            // Skip non-JSON SSE control frames
-          }
-        }
-      }
-
-      if (!fullReply) {
-        assistantBubble.textContent = 'I could not generate a response right now. Please call (913) 430-5909 or click "Talk to our team" above.';
-      } else {
-        history.push({ role: 'assistant', content: fullReply });
-      }
-    } catch (err) {
-      assistantBubble.textContent = 'Our assistant is temporarily unavailable. You can take the 60-second match quiz, send a secure message, or call (913) 430-5909.';
-    } finally {
-      isStreaming = false;
-      sendBtn.disabled = false;
-      input.focus();
-    }
-  }
-
-  launcher.addEventListener('click', function () {
-    setOpen(!root.classList.contains('open'));
-  });
-
-  document.querySelectorAll('[data-gb-chat-close]').forEach(function (btn) {
-    btn.addEventListener('click', function () { setOpen(false); });
-  });
-
-  document.getElementById('gbBtnShowTeam').addEventListener('click', function () { switchView('team'); });
-  document.getElementById('gbBtnShowAi').addEventListener('click', function () { switchView('ai'); });
-
-  document.getElementById('gbBtnPauboxMsg').addEventListener('click', function () {
-    window.open(
-      PAUBOX_SECURE_MSG_URL,
-      'Send a Secure Message | Guzman & Baker Behavioral Health Services',
-      'toolbar=no,status=no,scrollbars=yes,resizable=yes,width=640,height=760'
-    );
-  });
-
-  document.querySelectorAll('.gb-starter-btn').forEach(function (btn) {
-    btn.addEventListener('click', function () {
-      sendMessage(btn.getAttribute('data-prompt') || btn.textContent);
+  function isExcludedPage() {
+    var path = window.location.pathname || '/';
+    return CONFIG.excludedPaths.some(function (prefix) {
+      return path.indexOf(prefix) === 0;
     });
-  });
+  }
 
-  form.addEventListener('submit', function (e) {
-    e.preventDefault();
-    sendMessage(input.value);
-  });
+  function injectStyles() {
+    if (document.getElementById('gbCareModalStyles')) return;
 
-  document.addEventListener('keydown', function (e) {
-    if (e.key === 'Escape' && root.classList.contains('open')) {
-      setOpen(false);
-      launcher.focus();
+    var css = [
+      '.gb-care-root{--gb-care-width:380px;--gb-care-z:950;position:fixed;right:20px;bottom:20px;z-index:var(--gb-care-z);font-family:var(--font,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif);color:var(--text-main,#202021);box-sizing:border-box}',
+      '.gb-care-root *,.gb-care-root *::before,.gb-care-root *::after{box-sizing:border-box}',
+
+      /* Launcher: mirrors bottom-left accessibility button */
+      '.gb-care-launcher{width:52px;height:52px;border-radius:50%;border:none;background:var(--primary,#284b63);color:#fff;box-shadow:0 6px 18px rgba(40,75,99,.28);display:inline-flex;align-items:center;justify-content:center;cursor:pointer;transition:transform .18s ease,background-color .18s ease,box-shadow .18s ease}',
+      '.gb-care-launcher:hover{background:var(--primary-hover,#1f3a4d);transform:translateY(-2px);box-shadow:0 10px 24px rgba(40,75,99,.34)}',
+      '.gb-care-launcher:focus-visible,.gb-care-root button:focus-visible,.gb-care-root a:focus-visible{outline:2px solid var(--primary,#284b63);outline-offset:2px}',
+      '.gb-care-launcher svg{width:24px;height:24px}',
+      '.gb-care-launcher .gb-icon-close{display:none}',
+      '.gb-care-root.open .gb-care-launcher .gb-icon-open{display:none}',
+      '.gb-care-root.open .gb-care-launcher .gb-icon-close{display:block}',
+
+      /* Modal Panel: matches Accessibility & Reading Tools modal */
+      '.gb-care-panel{position:absolute;right:0;bottom:66px;width:min(var(--gb-care-width),calc(100vw - 28px));background:var(--surface,#fff);border:1px solid var(--border,#ececf0);border-radius:16px;box-shadow:0 18px 42px -10px rgba(40,75,99,.24);overflow:hidden;display:none;flex-direction:column;transform-origin:bottom right}',
+      '.gb-care-root.open .gb-care-panel{display:flex;animation:gbCarePop .2s ease-out}',
+      '@keyframes gbCarePop{from{opacity:0;transform:translateY(10px) scale(.98)}to{opacity:1;transform:translateY(0) scale(1)}}',
+
+      /* Gradient Header */
+      '.gb-care-header{background:linear-gradient(135deg,var(--primary,#284b63) 0%,var(--secondary,#3C6E71) 100%);color:#fff;padding:16px 18px;display:flex;align-items:center;justify-content:space-between;gap:12px}',
+      '.gb-care-identity{display:flex;align-items:center;gap:12px;min-width:0}',
+      '.gb-care-logo{width:40px;height:40px;border-radius:50%;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.28);padding:5px;object-fit:contain;flex-shrink:0}',
+      '.gb-care-title{font-size:1rem;font-weight:800;color:#fff;line-height:1.2}',
+      '.gb-care-subtitle{font-size:.78rem;color:rgba(255,255,255,.88);margin-top:2px;font-weight:500}',
+      '.gb-care-close{width:34px;height:34px;border-radius:50%;border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.12);color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:1.15rem;line-height:1;cursor:pointer;flex-shrink:0;transition:background-color .15s ease}',
+      '.gb-care-close:hover{background:rgba(255,255,255,.24)}',
+
+      /* Body */
+      '.gb-care-body{background:var(--bg,#fafaf9);padding:18px;display:flex;flex-direction:column;gap:14px}',
+      '.gb-care-card{background:var(--surface,#fff);border:1px solid var(--border,#ececf0);border-radius:12px;padding:16px;display:flex;flex-direction:column;gap:12px}',
+      '.gb-care-heading{font-size:1.02rem;font-weight:800;color:var(--primary,#284b63);margin:0;line-height:1.3}',
+      '.gb-care-desc{font-size:.87rem;line-height:1.55;color:var(--text-muted,#57585a);margin:0}',
+
+      /* Action Buttons */
+      '.gb-care-actions{display:flex;flex-direction:column;gap:9px;margin-top:2px}',
+      '.gb-care-btn-primary{width:100%;background:var(--primary,#284b63);color:#fff;border:none;border-radius:999px;padding:12px 16px;font-size:.88rem;font-weight:700;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;box-shadow:0 2px 6px rgba(40,75,99,.14);transition:background-color .15s ease}',
+      '.gb-care-btn-primary:hover{background:var(--primary-hover,#1f3a4d);color:#fff}',
+      '.gb-care-btn-secondary{width:100%;background:var(--primary-subtle,#f0f4f7);color:var(--primary,#284b63);border:1px solid var(--primary-border,#b5c7d3);border-radius:999px;padding:10px 16px;font-size:.86rem;font-weight:700;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;transition:background-color .15s ease,border-color .15s ease}',
+      '.gb-care-btn-secondary:hover{background:var(--surface,#fff);border-color:var(--primary,#284b63);color:var(--primary,#284b63)}',
+
+      /* Footer Links & PHI Disclaimer */
+      '.gb-care-footer{background:var(--surface,#fff);border-top:1px solid var(--border,#ececf0);padding:12px 18px 14px;display:flex;flex-direction:column;gap:8px}',
+      '.gb-care-links{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:.8rem;font-weight:700}',
+      '.gb-care-link-left{color:var(--text-main,#202021);text-decoration:none}',
+      '.gb-care-link-left span{color:var(--primary,#284b63);text-decoration:underline}',
+      '.gb-care-link-left:hover span{color:var(--primary-hover,#1f3a4d)}',
+      '.gb-care-link-right{color:var(--secondary,#3C6E71);text-decoration:underline}',
+      '.gb-care-link-right:hover{color:var(--primary,#284b63)}',
+      '.gb-care-disclaimer{font-size:.71rem;line-height:1.42;color:var(--text-muted,#57585a);margin:0}',
+
+      '@media (prefers-reduced-motion:reduce){.gb-care-panel,.gb-care-launcher{animation:none!important;transition:none!important}}',
+      '@media print{#gbCareModalWidget{display:none!important}}'
+    ].join('');
+
+    var style = document.createElement('style');
+    style.id = 'gbCareModalStyles';
+    style.textContent = css;
+    document.head.appendChild(style);
+  }
+
+  function mountWidget() {
+    if (isExcludedPage() || document.getElementById('gbCareModalWidget')) return;
+    injectStyles();
+
+    var root = document.createElement('div');
+    root.className = 'gb-care-root';
+    root.id = 'gbCareModalWidget';
+    root.innerHTML = [
+      '<section class="gb-care-panel" id="gbCarePanel" role="dialog" aria-labelledby="gbCareHeading" aria-hidden="true">',
+        '<div class="gb-care-header">',
+          '<div class="gb-care-identity">',
+            '<img src="' + CONFIG.logoUrl + '" alt="Guzman &amp; Baker logo" class="gb-care-logo">',
+            '<div>',
+              '<div class="gb-care-title">Guzman &amp; Baker Care Team</div>',
+              '<div class="gb-care-subtitle">100% Online Therapy</div>',
+            '</div>',
+          '</div>',
+          '<button type="button" class="gb-care-close" id="gbCareCloseBtn" aria-label="Close care team modal"><span aria-hidden="true">&times;</span></button>',
+        '</div>',
+        '<div class="gb-care-body">',
+          '<div class="gb-care-card">',
+            '<h2 class="gb-care-heading" id="gbCareHeading">Get matched with a licensed therapist</h2>',
+            '<p class="gb-care-desc">Take our 60-second match quiz to see available clinicians in your state, or review our FAQs for additional information.</p>',
+            '<div class="gb-care-actions">',
+              '<a href="' + CONFIG.quizUrl + '" class="gb-care-btn-primary">',
+                '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>',
+                '<span>Take the 60-second Match Quiz</span>',
+              '</a>',
+              '<a href="' + CONFIG.faqUrl + '" class="gb-care-btn-secondary">View FAQs</a>',
+            '</div>',
+          '</div>',
+        '</div>',
+        '<div class="gb-care-footer">',
+          '<div class="gb-care-links">',
+            '<a href="' + CONFIG.textHref + '" class="gb-care-link-left">Prefer to text? <span>' + CONFIG.textDisplay + '</span></a>',
+            '<a href="' + CONFIG.contactUrl + '" class="gb-care-link-right">Send a Secure Message</a>',
+          '</div>',
+          '<p class="gb-care-disclaimer">Please do not send personal health information (PHI) via text messaging. Use our HIPAA-encrypted Secure Message form instead.</p>',
+        '</div>',
+      '</section>',
+      '<button type="button" class="gb-care-launcher" id="gbCareLauncher" aria-label="Open Guzman and Baker Care Team options" aria-expanded="false" aria-controls="gbCarePanel">',
+        '<svg class="gb-icon-open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>',
+        '<svg class="gb-icon-close" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>',
+      '</button>'
+    ].join('');
+
+    document.body.appendChild(root);
+
+    var panel = root.querySelector('#gbCarePanel');
+    var launcher = root.querySelector('#gbCareLauncher');
+    var closeBtn = root.querySelector('#gbCareCloseBtn');
+    var autoOpenTimer = null;
+
+    function markDismissed() {
+      try { sessionStorage.setItem(CONFIG.sessionKey, '1'); } catch (_) {}
     }
-  });
+
+    function wasDismissed() {
+      try { return sessionStorage.getItem(CONFIG.sessionKey) === '1'; } catch (_) { return false; }
+    }
+
+    function setOpen(shouldOpen, userTriggered) {
+      if (autoOpenTimer) {
+        clearTimeout(autoOpenTimer);
+        autoOpenTimer = null;
+      }
+      root.classList.toggle('open', shouldOpen);
+      panel.setAttribute('aria-hidden', shouldOpen ? 'false' : 'true');
+      launcher.setAttribute('aria-expanded', shouldOpen ? 'true' : 'false');
+      launcher.setAttribute('aria-label', shouldOpen ? 'Close Guzman and Baker Care Team options' : 'Open Guzman and Baker Care Team options');
+      if (!shouldOpen && userTriggered) {
+        markDismissed();
+      }
+    }
+
+    launcher.addEventListener('click', function () {
+      setOpen(!root.classList.contains('open'), true);
+    });
+
+    closeBtn.addEventListener('click', function () {
+      setOpen(false, true);
+      launcher.focus();
+    });
+
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && root.classList.contains('open')) {
+        setOpen(false, true);
+        launcher.focus();
+      }
+    });
+
+    if (!wasDismissed()) {
+      autoOpenTimer = setTimeout(function () {
+        setOpen(true, false);
+      }, CONFIG.delayMs);
+    }
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', mountWidget);
+  } else {
+    mountWidget();
+  }
 })();
-</script>
+
+     </script>
 </html>
